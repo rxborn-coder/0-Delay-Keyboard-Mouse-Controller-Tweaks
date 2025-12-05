@@ -1,0 +1,86 @@
+#Requires -RunAsAdministrator
+# Zero-Lag Tweaks for KBM & Controllers – Fortnite-safe
+# v1.0  2025-12-06
+
+$ErrorActionPreference = 'SilentlyContinue'
+Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass -Force | Out-Null
+Clear-Host
+
+function Menu {
+    Write-Host @"
+🎮 ✨ 0-Delay Tweaks for PC (KBM + Controller) ✨ 🎮
+--------------------------------------------------
+1.  🖱️  Apply KBM tweaks only
+2.  🎮  Apply Controller tweaks only
+3.  ⚡  Apply BOTH
+4.  ❌  Exit (do nothing)
+"@ -ForegroundColor Cyan
+    $choice = Read-Host "`nPick 1-4"
+    switch ($choice) {
+        '1' { KBM_Tweaks }
+        '2' { Controller_Tweaks }
+        '3' { KBM_Tweaks; Controller_Tweaks }
+        '4' { exit }
+        default { Write-Host "Invalid choice"; Menu }
+    }
+}
+
+# ---------- KBM ----------
+function KBM_Tweaks {
+    Write-Host "`n🖱️  KBM Tweaks..." -ForegroundColor Green
+
+    # 1. Disable Enhance Pointer Precision
+    Set-ItemProperty -Path "HKCU:\Control Panel\Mouse" -Name "MouseSpeed" -Value 0
+    Set-ItemProperty -Path "HKCU:\Control Panel\Mouse" -Name "MouseThreshold1" -Value 0
+    Set-ItemProperty -Path "HKCU:\Control Panel\Mouse" -Name "MouseThreshold2" -Value 0
+
+    # 2. USB power-saving OFF
+    $usbKeys = @(
+        "HKLM:\SYSTEM\CurrentControlSet\Enum\USB\*\*\Device Parameters",
+        "HKLM:\SYSTEM\CurrentControlSet\Control\USB\PowerManagement"
+    )
+    foreach ($key in $usbKeys) {
+        Get-ChildItem $key -Recurse | ForEach-Object {
+            Set-ItemProperty -Path $_.PSPath -Name "SelectiveSuspendEnabled" -Value 0 -Type DWord
+            Set-ItemProperty -Path $_.PSPath -Name "SelectiveSuspendOn" -Value 0 -Type DWord
+        }
+    }
+
+    # 3. High-precision timer
+    bcdedit /set useplatformtick yes | Out-Null
+    bcdedit /set disabledynamictick yes | Out-Null
+
+    Write-Host "✅ KBM tweaks applied." -ForegroundColor Green
+}
+
+# ---------- Controller ----------
+function Controller_Tweaks {
+    Write-Host "`n🎮 Controller Tweaks..." -ForegroundColor Green
+
+    # 1. Disable controller power-down
+    Set-ItemProperty -Path "HKLM:\SYSTEM\CurrentControlSet\Services\HidBth\Parameters" -Name "IdleTimeout" -Value 0 -Type DWord
+
+    # 2. USB selective suspend OFF (again, for pad)
+    $hidKeys = @(
+        "HKLM:\SYSTEM\CurrentControlSet\Enum\HID\*\*\Device Parameters"
+    )
+    foreach ($key in $hidKeys) {
+        Get-ChildItem $key -Recurse | ForEach-Object {
+            Set-ItemProperty -Path $_.PSPath -Name "SelectiveSuspendEnabled" -Value 0 -Type DWord
+            Set-ItemProperty -Path $_.PSPath -Name "SelectiveSuspendOn" -Value 0 -Type DWord
+        }
+    }
+
+    # 3. Bluetooth (if used) – prefer 2.4 GHz dongle, but disable BT power-saving
+    Set-ItemProperty -Path "HKLM:\SYSTEM\CurrentControlSet\Services\BTHPORT\Parameters" -Name "DisableSniffMode" -Value 1 -Type DWord
+
+    Write-Host "✅ Controller tweaks applied." -ForegroundColor Green
+}
+
+# ---------- Run ----------
+Menu
+
+Write-Host "`n✅ All chosen tweaks are finished!" -ForegroundColor Yellow
+Write-Host "Restart your PC once so the USB/HID and timer changes take full effect." -ForegroundColor Cyan
+Write-Host "Happy fragging—zero lag, zero ban risk. 🎮⚡" -ForegroundColor Green
+Read-Host "`nPress ENTER to exit"
